@@ -1572,7 +1572,7 @@ var cambiosSinGuardar = false;
 var proveedoresCatalogo = [];
 var AREA_LABELS={'servicio':'🧹 Servicio','cocina':'🍔 Cocina','barra':'🍸 Barra'};
 var AREA_LABELS_TEXT={'servicio':'Servicio','cocina':'Cocina','barra':'Barra'};
-var PROVEEDORES_DEFAULT = ["Bidfood", "Botillería Las Copas", "Botellas", "CCU", "Calafate", "Calafquen", "Coca Cola", "Desa", "Engel", "Envasa", "Líder", "Market Place", "Mercado Libre", "Moreno", "Pachamama", "Pukem", "Pérgola", "Super", "VCT", "Varfel", "Vega"]; // 'normal' | 'compacta' | 'mini'
+var PROVEEDORES_DEFAULT = ["Bidfood", "Botillería Las Copas", "Botellas", "CCU", "Calafate", "Calafquen", "Coca Cola", "Desa", "Engel", "Envasa", "Líder", "Market Place", "Mercado Libre", "Moreno", "Pachamama", "Pukem", "Pérgola", "Supermercado", "VCT", "Varfel", "Vega"]; // 'normal' | 'compacta' | 'mini'
 var provActivo = 'Todos';
 var soloPedido = false;
 var formatoPedido = 'texto';
@@ -1804,13 +1804,13 @@ async function cargarInventario(){
       i.id=parseInt(i.id);
       i.n=normTxt(i.n);
       i.c=canonCat(i.c);
-      i.pr=canonProv(i.pr);
+      i.pr=canonProv(i.pr); i.palt=canonProv(i.palt);
       i.s=toNum(i.s); i.p=toNum(i.p); i.ss=toNum(i.ss); i.cmin=toNum(i.cmin);
       i._ak=i.s+'|'+i.ss;
       i.tc=(i.tc===''||i.tc==null)?3:toNum(i.tc); i.tb=(i.tb===''||i.tb==null)?8:toNum(i.tb); i.ts=(i.ts===''||i.ts==null)?25:toNum(i.ts);
       var _b=(ITEMS_BASE[areaActual.id]||[]).find(function(x){return x.id===i.id;});
       if(_b && toNum(i.cmin)>0 && i.palt && claveTxt(i.pr)===claveTxt(i.palt) && _b.pr && claveTxt(_b.pr)!==claveTxt(i.palt)){ i.pr=canonProv(_b.pr); }
-      if(db && (normTxt(db.nombre)!==db.nombre || (db.cat||'')!==i.c || (db.proveedor||'')!==i.pr)) porReparar.push(i);
+      if(db && (normTxt(db.nombre)!==db.nombre || (db.cat||'')!==i.c || (db.proveedor||'')!==i.pr || (db.proveedor_alt||'')!==(i.palt||''))) porReparar.push(i);
     });
     // Deduplicar por id (definitivo)
     var vistos={};
@@ -2295,10 +2295,17 @@ function eliminarCategoria(btn){
 // ============================================================
 // CATÁLOGO DE PROVEEDORES
 // ============================================================
+// Nombres de proveedor estandarizados (alias → nombre oficial)
+var PROV_ALIAS={super:'Supermercado',supermercado:'Supermercado',supermercados:'Supermercado',brisa:'Brissa',brissa:'Brissa'};
+function aliasProv(s){
+  var n=String(s==null?'':s).replace(/\s+/g,' ').trim();
+  var k=n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  return PROV_ALIAS[k]||n;
+}
 function _normProv(p){
   if(!p) return null;
-  if(typeof p==='string'){ var s=p.trim(); return s?{nombre:s,tipo:'directo',prioridad:0}:null; }
-  var n=(p.nombre||'').toString().trim(); if(!n) return null;
+  if(typeof p==='string'){ var s=aliasProv(p); return s?{nombre:s,tipo:'directo',prioridad:0}:null; }
+  var n=aliasProv(p.nombre||''); if(!n) return null;
   return {nombre:n, tipo:(p.tipo==='ruta'?'ruta':'directo'), prioridad:parseInt(p.prioridad)||0};
 }
 function _ordenarProv(lista){
@@ -2565,7 +2572,7 @@ function canonCat(s){
   return d?d.c:n;
 }
 function canonProv(s){
-  var n=normTxt(s); if(!n) return '';
+  var n=aliasProv(normTxt(s)); if(!n) return '';
   var k=claveTxt(n);
   var p=(proveedoresCatalogo||[]).map(getProvNombre).find(function(x){return claveTxt(x)===k;});
   return p||n;
