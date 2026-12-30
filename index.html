@@ -586,6 +586,10 @@ body.rol-basico .solo-jef{display:none!important}
   .inv-q input{width:72px;min-height:44px;font-size:16px!important}
   .user-rol select{min-height:38px;font-size:14px}
 }
+
+.exp-opts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.exp-opt::before{content:'☐ ';opacity:.8}
+.exp-opt.on::before{content:'☑ '}
 </style>
 
 <script>
@@ -1012,6 +1016,11 @@ body.rol-basico .solo-jef{display:none!important}
     </div>
     <div class="flbl">📝 Nota general del pedido (opcional)</div>
     <textarea class="finp" id="unifNotaGeneral" rows="2" placeholder="Ej: Entregar antes de las 12:00, preguntar por Juan" oninput="generarTextoUnificado()" style="resize:vertical"></textarea>
+    <div class="flbl">Mostrar en el mensaje</div>
+    <div class="exp-opts">
+      <button class="chip exp-opt" id="optUnifArea" onclick="toggleOptUnif('area')" aria-pressed="false">🏢 Área</button>
+      <button class="chip exp-opt" id="optUnifStock" onclick="toggleOptUnif('stock')" aria-pressed="true">📦 Stock actual</button>
+    </div>
     <textarea class="ebox" id="unificadoTexto" rows="6"></textarea>
     <div class="ebtns">
       <button class="ebtn" onclick="copiarUnificado()">📋 Copiar</button>
@@ -3745,7 +3754,26 @@ function renderVistaUnif(){
 }
 
 function _cantTxt(i){ return fmtNum(i.p)+' '+_uTxt(i); }
-function _lineaUnif(i,extra){ return '  '+_lineaPedido(i)+(extra||'')+'\n'; }
+// Opciones del texto exportable del unificado (se recuerdan en el dispositivo). Por defecto: solo stock.
+var optUnif=(function(){ try{ var o=JSON.parse(localStorage.getItem('nybar_opt_unif')||'null'); if(o) return {area:!!o.area,stock:!!o.stock}; }catch(e){} return {area:false,stock:true}; })();
+function toggleOptUnif(k){
+  optUnif[k]=!optUnif[k];
+  try{ localStorage.setItem('nybar_opt_unif',JSON.stringify(optUnif)); }catch(e){}
+  _pintarOptUnif(); generarTextoUnificado();
+}
+function _pintarOptUnif(){
+  [['area','optUnifArea'],['stock','optUnifStock']].forEach(function(x){
+    var el=document.getElementById(x[1]); if(!el) return;
+    el.classList.toggle('on',!!optUnif[x[0]]); el.setAttribute('aria-pressed',optUnif[x[0]]?'true':'false');
+  });
+}
+function _extrasUnif(i,sinArea){
+  var s='';
+  if(optUnif.area && !sinArea && i.area) s+=' ('+(AREA_LABELS_TEXT[i.area]||i.area)+')';
+  if(optUnif.stock){ var u=parseUnidad(i.uInv||i.u).u; s+=toNum(i.stock)>0?' (stock: '+fmtNum(i.stock)+' '+u+')':' (sin stock)'; }
+  return s;
+}
+function _lineaUnif(i,extra,sinArea){ return '  '+_lineaPedido(i)+(extra||'')+_extrasUnif(i,sinArea)+'\n'; }
 function _stockTxt(i){
   var eM=_esUnidadMedida(i.u);
   return i.stock>0 ? 'Stock actual: '+fmtNum(i.stock)+(eM?' '+i.u:' und')+((eM||!i.u||/^und/i.test(i.u))?'':' ('+i.u+')') : 'Sin stock';
@@ -3755,6 +3783,7 @@ function _prioItemUnif(i){ return i.pr ? getProvPrioridad(i.pr) : 999; }
 
 function generarTextoUnificado(){
   if(!proveedoresCatalogo||!proveedoresCatalogo.length) cargarProveedoresCatalogo();
+  _pintarOptUnif();
   var conCant=itemsUnificados.filter(function(i){return i.p>0;});
   // 1) Filtro Directo / Ruta
   var items=conCant.filter(function(i){
@@ -3793,7 +3822,7 @@ function generarTextoUnificado(){
       var l=grpA[area]; if(filtroExportUnif==='ruta') l.sort(cmpRuta);
       l.forEach(function(i){
         var provTxt=i.pr?' ['+i.pr+']':'';
-        t+=_lineaUnif(i,provTxt); t+=_notaTxt(i);
+        t+=_lineaUnif(i,provTxt,true); t+=_notaTxt(i);
       });
     });
   } else {
